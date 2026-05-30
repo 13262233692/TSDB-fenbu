@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package tsdb.fenbu.v1;
+
+option go_package = "github.com/tsdb-fenbu/pkg/rpc;rpc";
+
+service QueryService {
+  rpc ExecuteQuery(QueryRequest) returns (QueryResponse);
+}
+
+enum AggregationType {
+  AGG_UNSPECIFIED = 0;
+  AGG_SUM = 1;
+  AGG_AVG = 2;
+  AGG_COUNT = 3;
+  AGG_MIN = 4;
+  AGG_MAX = 5;
+  AGG_TOPK = 6;
+  AGG_BOTTOMK = 7;
+  AGG_QUANTILE = 8;
+  AGG_RATE = 9;
+  AGG_DERIVATIVE = 10;
+  AGG_INCREASE = 11;
+  AGG_IRATE = 12;
+}
+
+enum MatchOperator {
+  MATCH_UNSPECIFIED = 0;
+  MATCH_EQUAL = 1;
+  MATCH_NOT_EQUAL = 2;
+  MATCH_REGEX = 3;
+  MATCH_NOT_REGEX = 4;
+}
+
+enum BinaryOperator {
+  BINARY_UNSPECIFIED = 0;
+  BINARY_ADD = 1;
+  BINARY_SUB = 2;
+  BINARY_MUL = 3;
+  BINARY_DIV = 4;
+  BINARY_AND = 5;
+  BINARY_OR = 6;
+}
+
+message LabelMatcher {
+  MatchOperator op = 1;
+  string name = 2;
+  string value = 3;
+}
+
+message OverSpec {
+  int64 window_ms = 1;
+  int64 step_ms = 2;
+}
+
+message GroupBySpec {
+  repeated string labels = 1;
+  bool without = 2;
+}
+
+message MetricSource {
+  string name = 1;
+  repeated LabelMatcher label_matchers = 2;
+}
+
+message AggregationNode {
+  AggregationType agg_type = 1;
+  QueryNode input = 2;
+  double numeric_param = 3;
+  GroupBySpec group_by = 4;
+  OverSpec over = 5;
+}
+
+message BinaryNode {
+  BinaryOperator op = 1;
+  QueryNode lhs = 2;
+  QueryNode rhs = 3;
+}
+
+message NumberLiteralNode {
+  double value = 1;
+}
+
+message CallNode {
+  string func_name = 1;
+  string func_type = 2;
+  repeated QueryNode args = 3;
+}
+
+message QueryNode {
+  oneof node {
+    MetricSource metric = 1;
+    AggregationNode aggregation = 2;
+    BinaryNode binary = 3;
+    NumberLiteralNode number_literal = 4;
+    CallNode call = 5;
+  }
+}
+
+message QueryRequest {
+  string query_id = 1;
+  QueryNode plan = 2;
+  int64 start_time_ms = 3;
+  int64 end_time_ms = 4;
+  OverSpec default_over = 5;
+}
+
+message TimeSeries {
+  repeated LabelMatcher labels = 1;
+  repeated double values = 2;
+  repeated int64 timestamps_ms = 3;
+}
+
+message QueryResponse {
+  string query_id = 1;
+  repeated TimeSeries results = 2;
+  int64 execution_time_ms = 3;
+}
